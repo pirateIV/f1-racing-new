@@ -1,0 +1,6 @@
+{
+  "name": "APEX — San Francisco 2086",
+  "description": "3D Formula 1 street racing game set across futuristic San Francisco 2086, built with Three.js and WebGL 2.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
