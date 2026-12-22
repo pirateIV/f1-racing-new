@@ -140,7 +140,7 @@ const state = {
     quality: loadPref('graphics', 'auto'),
     laps: LAP_OPTIONS.includes(savedLaps) ? savedLaps : 1,
     difficulty: DIFFICULTIES[savedDiff] ? savedDiff : 'pro',
-    atmosphere: ['dynamic', 'sunset', 'night', 'fog'].includes(savedSky) ? savedSky : 'dynamic',
+    atmosphere: ['dynamic', 'sunset', 'night', 'fog', 'rain'].includes(savedSky) ? savedSky : 'dynamic',
     paint: PLAYER_COLORS.includes(savedPaint) ? savedPaint : PLAYER_COLORS[0],
     number: CAR_NUMBERS.includes(savedNumber) ? savedNumber : '07',
     manualThrottle: loadPref('throttle', 'auto') === 'manual',

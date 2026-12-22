@@ -16,12 +16,12 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import { CarMesh, GhostCarMesh, loadCarModel } from './car.js';
-import { City, SkyTraffic, Sparks } from './city.js';
+import { BayFogBanks, BayTraffic, City, RainSystem, SkySearchlights, SkyTraffic, Sparks, TireSpray } from './city.js';
 import { BLOOM_FRAG, POST_FRAG, QUAD_VERT, SKY_FRAG, SKY_VERT } from './shaders.js';
 import { clamp, createRng, sampleTrack, SECTORS, tunnelFactor, UP, vec3 } from './track.js';
 
 export const CAR_COLORS = [16722183, 1886200, 16759067, 14871283, 3726517, 5400063];
-export const ATMOSPHERE_PRESETS = ['dynamic', 'sunset', 'night', 'fog'];
+export const ATMOSPHERE_PRESETS = ['dynamic', 'sunset', 'night', 'fog', 'rain'];
 
 const assetCache = new Map();
 
@@ -117,6 +117,7 @@ export class Engine {
       uSignal: uniform(0),
       uNight: uniform(0),
       uFogBoost: uniform(0),
+      uRain: uniform(0),
       uTime: uniform(0),
       uTunnel: uniform(0),
       uMeters: uniform(0),
@@ -150,6 +151,11 @@ export class Engine {
     this.city = new City(scene, this.uniforms);
     this.sparks = new Sparks(scene);
     this.transit = new SkyTraffic(scene);
+    this.rain = new RainSystem(scene, this.uniforms);
+    this.spray = new TireSpray(scene);
+    this.fogBanks = new BayFogBanks(scene, this.uniforms);
+    this.searchlights = new SkySearchlights(scene, this.uniforms);
+    this.bayTraffic = new BayTraffic(scene, this.uniforms);
     this.scrape = 0;
     this.cars = CAR_COLORS.map((color, index) => new CarMesh(carModel, scene, this.uniforms, color, index));
     this.ghost = new GhostCarMesh(carModel, scene);
@@ -372,12 +378,15 @@ export class Engine {
       }
     }
 
+    const rainWasVis = this.rain.mesh.visible;
     city.road.visible = false;
     city.water.visible = false;
+    this.rain.mesh.visible = false;
     renderer.setRenderTarget(this.reflection);
     renderer.render(scene, mirror);
     city.road.visible = true;
     city.water.visible = !city.enclosed;
+    this.rain.mesh.visible = rainWasVis;
 
     if (simplify) {
       for (const car of this.cars) car.choose(camera);
@@ -401,19 +410,33 @@ export class Engine {
     if (this.atmosphere === 'night') {
       uniforms.uNight.value = 0.92;
       uniforms.uFogBoost.value = 0.06;
+      uniforms.uRain.value = 0;
     } else if (this.atmosphere === 'fog') {
       uniforms.uNight.value = 0.08;
       uniforms.uFogBoost.value = 0.92;
+      uniforms.uRain.value = 0;
+    } else if (this.atmosphere === 'rain') {
+      uniforms.uNight.value = 0.42;
+      uniforms.uFogBoost.value = 0.22;
+      uniforms.uRain.value = 0.92;
     } else if (this.atmosphere === 'sunset') {
       uniforms.uNight.value = 0.02;
       uniforms.uFogBoost.value = 0;
+      uniforms.uRain.value = 0;
     } else {
       uniforms.uNight.value = this.night;
       uniforms.uFogBoost.value = 0;
+      uniforms.uRain.value = 0;
     }
     uniforms.uTime.value = this.clock;
     uniforms.uMeters.value = leadFrame.d + uniforms.uMotion.value;
     uniforms.uShutter.value = this.shutter;
+
+    this.rain.update(city.enclosed);
+    this.spray.update(cars, this.clock, this.speed, uniforms.uRain.value, uniforms.uNight.value, city.enclosed);
+    this.fogBanks.update(city.enclosed);
+    this.searchlights.update(this.clock, city.enclosed);
+    this.bayTraffic.update(this.clock, city.enclosed);
 
     cars.forEach((car, i) => {
       car.choose(camera, this.master || this.still);
